@@ -1,0 +1,11 @@
+{
+  "rules": {
+    "scores": {
+      ".read": true,
+      "$id": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['first','last','score','ts']) && newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() <= 120 && newData.child('first').isString() && newData.child('first').val().length <= 24 && newData.child('last').isString() && newData.child('last').val().length <= 24"
+      }
+    }
+  }
+}
