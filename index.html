@@ -1,35 +1,21 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#e4e6e8">
-  <title>Tournoi de la Briqueterie</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tournoi de la Briqueterie</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <header><h1>Tournoi de la Briqueterie</h1><span id="score" aria-live="polite">0 pts</span></header>
-    <div class="track" id="track" aria-label="Progression"></div>
-    <p id="question" aria-live="polite">Prépare-toi : l’usine t’attend.</p>
-    <section class="stage" aria-label="Jeu">
-      <canvas id="game" width="900" height="380" aria-label="Atelier de briqueterie"></canvas>
-      <div id="overlay" class="overlay"></div>
-      <div id="toast" role="status" aria-live="polite"></div>
-    </section>
-    <nav class="controls" aria-label="Commandes du jeu">
-      <button class="pad" id="left" aria-label="Aller à gauche">◀</button>
-      <button class="go" id="act">Agir</button>
-      <button class="pad" id="right" aria-label="Aller à droite">▶</button>
-    </nav>
-    <section id="leaderboard" aria-labelledby="lb-title">
-      <h2 id="lb-title">Classement en direct</h2>
-      <p class="muted" id="lb-status">Classement local à cet appareil.</p>
-      <ol id="scores"></ol>
-    </section>
-  </main>
-  <script src="game.js" defer></script>
+<main>
+<header><h1>Tournoi de la Briqueterie</h1><span id="score" aria-live="polite"></span></header>
+<div class="track" id="track"></div>
+<div id="q"></div>
+<div class="stage"><canvas id="cv" width="900" height="380"></canvas><div id="ov"></div><div id="toast" role="status"></div></div>
+<div class="ctl"><button class="pad" id="bL" aria-label="Aller à gauche">◀</button><button class="go" id="bA">Agir</button><button class="pad" id="bR" aria-label="Aller à droite">▶</button></div>
+<section id="lb"><h2>Classement en direct</h2><p class="mute" id="lbn">Chargement du classement…</p><div class="pod" id="pod"></div><ol id="lst"></ol><button class="go" id="rst" hidden>Réinitialiser le classement</button></section>
+</main>
+<script src="game.js"></script>
 </body>
 </html>

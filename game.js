@@ -1,40 +1,190 @@
-(() => {
-  'use strict';
-  const stages = [
-    ['Carrière','L’argile est prélevée en carrière à ciel ouvert, par couches, pour mélanger différentes qualités.'],
-    ['Stockage','À l’air libre, la pluie, le gel et le soleil désagrègent l’argile et la rendent plus homogène.'],
-    ['Préparation','L’argile est broyée, mélangée à l’eau et à un dégraissant pour obtenir la bonne plasticité.'],
-    ['Extrusion','La pâte passe dans une filière qui forme une colonne continue de briques.'],
-    ['Coupe','Un fil métallique découpe la colonne à la longueur voulue. La brique est encore fragile.'],
-    ['Séchage','Les briques sèchent progressivement : trop vite, elles se fissurent.'],
-    ['Cuisson','Dans un four tunnel, les briques cuisent entre 900 et 1 050 °C et deviennent céramiques.'],
-    ['Refroidissement','La température redescend lentement pour éviter les fissures dues au choc thermique.'],
-    ['Contrôle','Les briques sont triées, mesurées, testées puis préparées pour l’expédition.']
-  ];
-  const $ = s => document.querySelector(s);
-  const canvas = $('#game'), ctx = canvas.getContext('2d');
-  const ui = {score:$('#score'),track:$('#track'),question:$('#question'),overlay:$('#overlay'),toast:$('#toast'),act:$('#act'),status:$('#lb-status'),scores:$('#scores')};
-  const keys={left:false,right:false};
-  let player=0, step=0, points=0, vest='#e8892b', name='', mode='intro', nearby=-1, toastTimer, lastFrame=0;
-  const positions=stages.map((_,n)=>140+n*230);
-  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  function overlay(html){ui.overlay.innerHTML=html?`<div class="card">${html}</div>`:'';}
-  function refresh(){ui.score.textContent=`${points} pts`;ui.track.innerHTML=stages.map((_,n)=>`<i class="${n<step?'done':n===step?'current':''}"></i>`).join('');ui.question.textContent=mode==='intro'?'Prépare-toi : l’usine t’attend.':mode==='end'?'Production terminée !':step===0?'Tout commence par la matière première. Trouve la bonne machine !':`Brico vient de passer par « ${stages[step-1][0]} ». Quelle machine l’attend ensuite ?`;ui.act.textContent=nearby<0?'Agir':`Agir : ${stages[nearby][0]}`;}
-  function start(){player=0;step=0;points=0;nearby=-1;mode='intro';refresh();overlay(`<h2>Inscription</h2><p>Entre ton prénom et ton nom pour apparaître au classement, puis choisis ton gilet.</p><input class="input" id="first" maxlength="24" autocomplete="given-name" placeholder="Prénom"><input class="input" id="last" maxlength="24" autocomplete="family-name" placeholder="Nom"><div class="swatches"><button class="swatch selected" style="background:#e8892b" data-color="#e8892b" aria-label="Orange"></button><button class="swatch" style="background:#3d8bd9" data-color="#3d8bd9" aria-label="Bleu"></button><button class="swatch" style="background:#4fae6a" data-color="#4fae6a" aria-label="Vert"></button></div><p class="muted" id="form-error"></p><button class="go" id="begin">Lancer la production</button>`);
-    document.querySelectorAll('.swatch').forEach(b=>b.onclick=()=>{vest=b.dataset.color;document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('selected',x===b));});
-    $('#begin').onclick=()=>{const f=$('#first').value.trim(),l=$('#last').value.trim();if(!f||!l){$('#form-error').textContent='Prénom et nom obligatoires.';return;}name=`${f} ${l}`;mode='play';overlay('');refresh();};
-  }
-  function toast(message){ui.toast.textContent=message;ui.toast.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove('visible'),2200);}
-  function act(){if(mode!=='play')return;if(nearby<0){toast('Rapproche-toi d’une machine !');return;}if(nearby!==step){points=Math.max(0,points-2);refresh();toast(nearby<step?'Cette étape est déjà faite. (−2 pts)':'Trop tôt : cette étape vient plus tard. (−2 pts)');return;}points+=10;if(step===6){oven();return;}showInfo();}
-  function showInfo(extra=''){mode='info';refresh();overlay(`<h2>Bravo ! ${stages[step][0]}</h2><p>${stages[step][1]}</p>${extra}<button class="go" id="next">${step<8?'Continuer':'Terminer'}</button>`);$('#next').onclick=()=>{step++;if(step>=stages.length){finish();return;}mode='play';overlay('');refresh();};}
-  function oven(){mode='oven';let temp=20,done=false;overlay('<h2>Cuisson : gère le four</h2><p>Coupe le gaz entre 900 et 1 050 °C.</p><div style="height:30px;border-radius:6px;background:linear-gradient(90deg,#4a6fa5,#e8c34b 45%,#e8892b 70%,#c33);position:relative;margin:14px 0"><span style="position:absolute;left:69.2%;width:11.5%;height:100%;background:#ffffff55;border-left:3px solid white;border-right:3px solid white"></span><i id="needle" style="position:absolute;left:0;height:100%;width:4px;background:#111"></i></div><p class="big" id="temp">20 °C</p><button class="go" id="stop">Couper le gaz</button>');let previous=performance.now();function tick(now){if(done||mode!=='oven')return;temp=Math.min(1300,temp+(now-previous)/1000*230);previous=now;$('#needle').style.left=(temp/1300*100)+'%';$('#temp').textContent=Math.round(temp)+' °C';if(temp>=1300){stop();return;}requestAnimationFrame(tick);}function stop(){if(done)return;done=true;let bonus=0,msg;if(temp>=900&&temp<=1050){bonus=30;msg='Cuisson parfaite : la brique est dure, résistante et durable.';}else if(temp<900){bonus=temp>=800?15:0;msg='Trop tôt : brique sous-cuite, poreuse et fragile.';}else{bonus=temp<=1150?15:0;msg='Trop tard : brique surcuite et déformée.';}points+=bonus;showInfo(`<p><strong>${Math.round(temp)} °C, +${bonus} pts.</strong> ${msg}</p>`);}$('#stop').onclick=stop;requestAnimationFrame(tick);}
-  function finish(){mode='end';refresh();const list=JSON.parse(localStorage.getItem('briqueterie-scores')||'[]');list.push({name,points,when:Date.now()});list.sort((a,b)=>b.points-a.points||a.when-b.when);localStorage.setItem('briqueterie-scores',JSON.stringify(list.slice(0,50)));renderScores();const rank=list.findIndex(x=>x.name===name&&x.points===points)+1;overlay(`<h2>Production terminée !</h2><p class="big">${points} / 120</p><p>${rank<=3?'Bravo, tu es sur le podium ! 🎉':`Tu es ${rank}e au classement local.`}</p><p class="muted">Le classement est enregistré uniquement sur cet appareil.</p><button class="go" id="again">Rejouer</button> <button class="go" id="see">Voir le classement</button>`);$('#again').onclick=start;$('#see').onclick=()=>{overlay('');$('#leaderboard').scrollIntoView({behavior:'smooth'});};}
-  function renderScores(){const list=JSON.parse(localStorage.getItem('briqueterie-scores')||'[]');ui.status.textContent=list.length?`${list.length} meilleur(s) score(s) sur cet appareil`:'Aucun score pour l’instant : sois le premier !';ui.scores.innerHTML=list.slice(0,10).map((x,n)=>`<li>${esc(x.name)} — ${x.points} pts</li>`).join('');}
-  function draw(){const w=canvas.width,h=canvas.height;const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#8ec9ee');sky.addColorStop(1,'#e9f3f7');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);ctx.fillStyle='#aab9c2';ctx.fillRect(0,290,w,90);ctx.fillStyle='#3b3f44';ctx.fillRect(0,290,w,14);ctx.save();ctx.translate(-Math.max(0,Math.min(positions.at(-1)-650,player-300)),0);
-    positions.forEach((x,n)=>{ctx.fillStyle=n===step?'#e8892b':'#9a7650';ctx.fillRect(x-48,235,96,55);ctx.fillStyle='#23272b';ctx.fillRect(x-65,195,130,25);ctx.fillStyle='white';ctx.font='bold 14px Barlow, sans-serif';ctx.textAlign='center';ctx.fillText(stages[n][0],x,212);ctx.fillStyle='#5e4937';ctx.fillRect(x-34,250,68,25);});
-    ctx.fillStyle=vest;ctx.fillRect(player-11,260,22,32);ctx.fillStyle='#f1c9a0';ctx.beginPath();ctx.arc(player,251,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f5c518';ctx.fillRect(player-13,241,26,5);ctx.restore();requestAnimationFrame(draw);}
-  function update(){if(mode==='play'){player=Math.max(30,Math.min(positions.at(-1)+120,player+(Number(keys.right)-Number(keys.left))*4));let found=-1,best=90;positions.forEach((x,n)=>{const d=Math.abs(x-player);if(d<best){best=d;found=n;}});if(found!==nearby){nearby=found;refresh();}}requestAnimationFrame(update);}
-  [['left','left'],['right','right']].forEach(([id,key])=>{const b=$('#'+id);b.onpointerdown=e=>{e.preventDefault();keys[key]=true;};['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[key]=false));});
-  $('#act').onclick=act;const keymap={ArrowLeft:'left',a:'left',q:'left',ArrowRight:'right',d:'right'};onkeydown=e=>{if(keymap[e.key]){keys[keymap[e.key]]=true;if(mode==='play')e.preventDefault();}else if((e.key===' '||e.key==='Enter')&&mode==='play'){e.preventDefault();act();}};onkeyup=e=>{if(keymap[e.key])keys[keymap[e.key]]=false;};
-  renderScores();start();requestAnimationFrame(draw);requestAnimationFrame(update);
-})();
+const $=s=>document.querySelector(s),cv=$("#cv"),c=cv.getContext("2d");
+const SH=["Carrière","Stockage","Préparation","Extrusion","Coupe","Séchage","Cuisson","Refroidissement","Contrôle"];
+const FACT=["L’argile est prélevée en carrière à ciel ouvert avec une pelle mécanique, par couches, pour mélanger des qualités différentes.",
+"L’argile repose à l’air libre pendant des semaines. Pluie, gel et soleil la désagrègent et la rendent plus homogène et plastique.",
+"L’argile est broyée, laminée, puis mélangée à de l’eau et à un dégraissant (sable, chamotte) pour obtenir la bonne plasticité.",
+"La pâte est poussée à travers une filière qui forme une colonne continue, avec les alvéoles qui allègent la brique.",
+"Un fil métallique découpe la colonne à la longueur voulue. La brique est encore crue et fragile.",
+"Les briques sèchent 1 à 3 jours entre 40 et 90 °C. Trop vite, elles fissurent : l’eau doit s’évacuer progressivement.",
+"Dans un four tunnel, les briques montent entre 900 et 1 050 °C. L’argile se transforme de façon irréversible en céramique.",
+"La température redescend lentement. Un refroidissement brutal provoque un choc thermique et des fissures.",
+"Les briques sont triées, mesurées et testées en résistance, puis empilées sur palette et filmées avant l’expédition."];
+const COL=["#8d6e4f","#8d6e4f","#85694b","#7a5c3f","#9a7650","#a9825a","#d2b48c","#e8892b","#b5432e","#a8402c"];
+const W=900,H=380,GAP=230,WORLD=2120,BASE=290,FY=352;
+let G="intro",t=0,i=0,score=0,cam=0,NEAR=-1,shake=0,lastAct=0,VEST="#e8892b",toastT=0,smokeT=0;
+let pos=[],A=[],P=[],wk,br;const H_={l:0,r:0};
+const shuffle=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+const R=(x,y,w,h,f)=>{c.fillStyle=f;c.fillRect(x,y,w,h)};
+const O=(x,y,r,f)=>{c.fillStyle=f;c.beginPath();c.arc(x,y,r,0,7);c.fill()};
+const RR=(x,y,w,h,r,f)=>{c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()};
+let AC;function beep(f,d=.12,ty="square"){try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=.05;o.connect(g);g.connect(AC.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.stop(AC.currentTime+d)}catch(e){}}
+const ov=h=>{$("#ov").innerHTML=h?'<div class="card">'+h+'</div>':""};
+function toast(m){const e=$("#toast");e.textContent=m;e.classList.add("on");toastT=2.2}
+function hud(){$("#score").textContent=score+" pts";$("#track").innerHTML=SH.map((_,k)=>'<i class="'+(k<i?'done':k===i?'cur':'')+'"></i>').join("");
+ $("#q").textContent=G==="intro"?"Prépare-toi : l’usine t’attend.":i===0?"Tout commence par la matière première. Amène-moi à la bonne machine !":i<9?"Brico vient de passer par « "+SH[i-1]+" ». Quelle machine l’attend ensuite ?":"Production terminée !"}
+function init(){const order=shuffle([0,1,2,3,4,5,6,7,8]);order.forEach((k,s)=>pos[k]=140+s*GAP);A=Array(9).fill(0);P=[];i=0;score=0;cam=0;
+ wk={x:70,dir:1,ph:0,mv:0,cel:0};br={x:60,dz:0,mv:0}}
+let ME={first:"",last:""};
+function note(){const w=$("#why");if(!w)return;w.textContent=!DBR?"":!DB?"Classement hors ligne : ton score ne sera pas enregistré.":(!UID||!WR)?"Ton compte peut voir le classement mais pas y écrire : demande à l’organisateur de t’inviter comme contributeur.":""}
+function intro(){init();G="intro";hud();
+ ov('<h2>Inscription</h2><p>Entre ton prénom et ton nom pour apparaître au classement, puis choisis ton gilet.</p><input class="inp" id="fn" placeholder="Prénom" maxlength="24" autocomplete="given-name"><input class="inp" id="ln" placeholder="Nom" maxlength="24" autocomplete="family-name"><p><button class="sw" data-c="#e8892b" style="background:#e8892b" aria-label="Orange"></button><button class="sw" data-c="#3d8bd9" style="background:#3d8bd9" aria-label="Bleu"></button><button class="sw" data-c="#4fae6a" style="background:#4fae6a" aria-label="Vert"></button></p><p class="mute" id="why"></p><button class="go" id="play">Lancer la production</button>');
+ $("#fn").value=ME.first;$("#ln").value=ME.last;note();
+ const sw=document.querySelectorAll(".sw");sw.forEach(b=>{b.classList.toggle("sel",b.dataset.c===VEST);b.onclick=()=>{VEST=b.dataset.c;sw.forEach(x=>x.classList.toggle("sel",x===b))}});
+ $("#play").onclick=()=>{const f=$("#fn").value.trim(),l=$("#ln").value.trim();if(!f||!l){$("#why").textContent="Prénom et nom obligatoires.";return}
+  ME={first:f,last:l};UID=(f+"-"+l).toLowerCase().replace(/[^a-z0-9]+/g,"_");ov("");G="play";hud();beep(520)}}
+function burst(x,y,n){for(let k=0;k<n;k++)P.push({x,y,vx:(Math.random()-.5)*340,vy:-Math.random()*320-60,l:1.4,m:1.4,r:3+Math.random()*3,c:["#e8892b","#f5c518","#4fae6a","#3d8bd9","#c4533d"][k%5],k:1})}
+function act(){if(G!=="play"||performance.now()-lastAct<300)return;lastAct=performance.now();
+ if(NEAR<0)return toast("Rapproche-toi d’une machine !");
+ if(NEAR===i){A[NEAR]=1;wk.cel=1.2;burst(pos[NEAR],BASE-60,36);beep(660,.1);setTimeout(()=>beep(880,.15),110);score+=10;NEAR===6?kiln():info("")}
+ else{shake=.5;br.dz=1.2;beep(150,.25,"sawtooth");score=Math.max(0,score-2);hud();
+  toast(NEAR<i?"Pas celle-ci : cette étape est déjà faite. (−2 pts)":"Trop tôt : cette étape vient plus tard. (−2 pts)")}}
+function info(extra){G="info";hud();ov('<h2>Bravo ! '+SH[i]+'</h2><p>'+FACT[i]+'</p>'+extra+'<button class="go" id="nx">'+(i<8?'Continuer':'Terminer')+'</button>');
+ $("#nx").onclick=()=>{i++;ov("");if(i>=9)return end();G="play";hud()};$("#nx").focus()}
+function kiln(){G="kiln";const MAX=1300,LO=900,HI=1050;
+ ov('<h2>Cuisson : gère le four</h2><p>Coupe le gaz quand l’aiguille est dans la zone claire (900 à 1 050 °C).</p><div class="gauge"><div class="zone" style="left:'+LO/MAX*100+'%;width:'+(HI-LO)/MAX*100+'%"></div><div class="needle" id="nd"></div></div><div class="scale"><span>20 °C</span><span>1 300 °C</span></div><p class="big" id="kt">20 °C</p><button class="go" id="ks">Couper le gaz</button>');
+ let T=20,l=performance.now(),done=0;
+ const fin=()=>{if(done)return;done=1;T=Math.min(T,MAX);const v=Math.round(T);let p=0,m;
+  if(v>=LO&&v<=HI){p=30;m="Parfait : la brique est dure, résistante et durable."}
+  else if(v<LO){p=v>=LO-100?15:0;m="Trop tôt : brique sous-cuite, poreuse et fragile."}
+  else{p=v<=HI+100?15:0;m="Trop tard : brique surcuite, déformée et cassante."}
+  score+=p;A[6]=1;info('<div class="fb'+(p<30?' no':'')+'"><strong>'+v+' °C, +'+p+' pts.</strong> '+m+'</div>')};
+ const tick=n=>{if(done)return;T+=(n-l)/1000*230;l=n;if(T>=MAX)return fin();$("#nd").style.left=T/MAX*100+"%";$("#kt").textContent=Math.round(T)+" °C";requestAnimationFrame(tick)};
+ $("#ks").onclick=fin;requestAnimationFrame(n=>{l=n;tick(n)})}
+async function end(){G="end";hud();burst(wk.x,FY-60,80);beep(784,.2);
+ ov('<h2>Production terminée !</h2><p class="big">'+score+' / 120</p><p class="mute">Enregistrement du score…</p>');
+ const mine=rows.find(r=>r.id===UID),best=Math.max(score,mine?+mine.score||0:0);let st="off",rank=0,n=rows.length;
+ if(DB&&UID&&WR){const ts=(!mine||score>(+mine.score||0))?Date.now():(+mine.ts||Date.now());
+  try{await DB.doc("scores/"+UID).set({first:ME.first,last:ME.last,score:best,ts});st="ok";
+   const all=rows.filter(r=>r.id!==UID).concat([{id:UID,score:best,ts}]).sort((a,b)=>(+b.score||0)-(+a.score||0)||(+a.ts||0)-(+b.ts||0));rank=all.findIndex(r=>r.id===UID)+1;n=all.length}catch(e){st="err"}}
+ const T=["Roi de la Brique ! La couronne est à toi 👑","Prince du Mortier ! Encore une marche et c’est l’or…","Bâtisseur Bronzé ! Bien joué, tu es sur le podium !"],pod=st==="ok"&&rank<=3;
+ const msg=pod?T[rank-1]:st==="ok"?"Tu es "+rank+"e sur "+n+". Rejoue pour grimper au classement !":st==="err"?"Ton score n’a pas pu être enregistré. Réessaie ou montre-le à l’organisateur.":WR&&UID?"Score non enregistré (classement hors ligne).":"Ton compte ne peut pas enregistrer de score : montre ce résultat à l’organisateur.";
+ ov('<h2>'+(pod?"Sur le podium ! 🎉":"Production terminée")+'</h2><p class="big">'+score+' / 120</p><p>'+msg+'</p><button class="go" id="again">Rejouer</button> <button class="go" id="seelb" style="background:var(--ok)">Voir le classement</button>');
+ if(pod){burst(wk.x,FY-80,120);setTimeout(()=>burst(wk.x,FY-100,100),600);beep(988,.25)}
+ $("#again").onclick=intro;$("#seelb").onclick=()=>$("#lb").scrollIntoView({behavior:"smooth"})}
+function update(dt){
+ if(G==="play"){const v=H_.r-H_.l;wk.x=Math.max(30,Math.min(WORLD-30,wk.x+v*280*dt));wk.mv=v!==0;if(v){wk.dir=v;wk.ph+=dt*14}
+  let n=-1,d=90;for(let k=0;k<9;k++){const e=Math.abs(pos[k]-wk.x);if(e<d){d=e;n=k}}
+  if(n!==NEAR){NEAR=n;const b=$("#bA");b.textContent=n>=0?"Agir : "+SH[n]:"Agir";b.classList.toggle("rdy",n>=0)}}
+ else{wk.mv=0;if(NEAR!==-1&&G!=="info"&&G!=="kiln"){NEAR=-1}}
+ wk.cel=Math.max(0,wk.cel-dt);shake=Math.max(0,shake-dt);br.dz=Math.max(0,br.dz-dt);
+ for(let k=0;k<9;k++)A[k]=Math.max(0,A[k]-dt*.35);
+ const tx=i===0?60:pos[Math.min(i,9)-1];br.mv=Math.abs(tx-br.x)>4;br.x+=(tx-br.x)*Math.min(1,dt*2.5);
+ cam+=(Math.max(0,Math.min(WORLD-W,wk.x-W/2))-cam)*Math.min(1,dt*5);
+ smokeT-=dt;if(smokeT<=0&&pos[6]){smokeT=.14;P.push({x:pos[6]+52,y:BASE-148,vx:8+Math.random()*10,vy:-40-Math.random()*20,l:2.4,m:2.4,r:7,k:2})}
+ for(const p of P){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.k===1)p.vy+=700*dt;else p.r+=dt*6}P=P.filter(p=>p.l>0);
+ if(toastT>0){toastT-=dt;if(toastT<=0)$("#toast").classList.remove("on")}}
+function station(k,x){const a=Math.max(.3,A[k]),B=BASE;
+ if(k===NEAR&&G==="play"){c.fillStyle="rgba(255,225,90,.3)";c.beginPath();c.roundRect(x-84,B-176,168,180,12);c.fill()}
+ R(x-80,B-2,160,4,"rgba(0,0,0,.15)");
+ switch(k){
+ case 0:c.fillStyle="#8d6e4f";c.beginPath();c.moveTo(x-80,B);c.lineTo(x-25,B-72);c.lineTo(x+10,B);c.fill();
+  R(x+14,B-24,48,18,"#e8b020");O(x+24,B-6,7,"#333");O(x+52,B-6,7,"#333");R(x+40,B-42,20,18,"#d19a10");
+  c.save();c.translate(x+20,B-32);c.rotate(-.9+Math.sin(t*2.5*a)*.45);R(-52,-3,56,6,"#555");R(-60,-3,12,14,"#777");c.restore();break;
+ case 1:c.fillStyle="#7d6347";c.beginPath();c.ellipse(x,B,70,42,0,Math.PI,0);c.fill();
+  O(x-24,B-112,16,"#cfd6dc");O(x,B-122,20,"#cfd6dc");O(x+26,B-112,16,"#cfd6dc");R(x-24,B-112,50,14,"#cfd6dc");
+  for(let n=0;n<7;n++)R(x-36+n*12,B-96+((t*150*a+n*29)%70),2,9,"#4f86c6");break;
+ case 2:R(x-40,B-14,10,14,"#555");R(x+30,B-14,10,14,"#555");RR(x-48,B-76,96,62,12,"#6c757d");
+  c.fillStyle="#8a949c";c.beginPath();c.moveTo(x-42,B-118);c.lineTo(x+42,B-118);c.lineTo(x+14,B-76);c.lineTo(x-14,B-76);c.fill();
+  c.save();c.translate(x,B-45);c.rotate(t*3*a);R(-32,-3,64,6,"#e9edf0");R(-3,-32,6,64,"#e9edf0");c.restore();O(x,B-45,6,"#333");break;
+ case 3:RR(x-72,B-84,84,76,6,"#3d6f9e");R(x-60,B-70,26,16,"#2a4d70");O(x-20,B-30,9,"#e9edf0");R(x+12,B-62,8,34,"#222");
+  R(x+20,B-54,70+Math.sin(t*2*a)*8,18,"#9a7650");for(let n=0;n<4;n++)R(x+26+n*18,B-54,2,18,"rgba(0,0,0,.18)");break;
+ case 4:R(x-44,B-100,8,92,"#555");R(x+36,B-100,8,92,"#555");R(x-44,B-104,88,8,"#777");R(x-34,B-26,68,20,"#9a7650");
+  R(x-38,B-90+(.5+.5*Math.sin(t*3*a))*62,76,2,"#e9edf0");break;
+ case 5:R(x-60,B-100,6,94,"#6c757d");R(x+54,B-100,6,94,"#6c757d");
+  for(let r=0;r<3;r++){R(x-60,B-24-r*30,120,4,"#6c757d");for(let n=0;n<3;n++)RR(x-46+n*34,B-38-r*30,28,14,2,"#d2b48c")}
+  c.strokeStyle="#e8602b";c.lineWidth=3;for(let n=0;n<3;n++){c.beginPath();for(let y=0;y<28;y+=4)c.lineTo(x-34+n*34+Math.sin(y/5+t*4*a)*5,B-108-y);c.stroke()}break;
+ case 6:RR(x-76,B-82,152,76,8,"#7a3b2a");R(x+40,B-146,24,66,"#5a2c20");
+  c.fillStyle="rgb(255,"+Math.round(130+40*Math.sin(t*7))+",40)";c.beginPath();c.roundRect(x-52,B-60,100,50,16);c.fill();
+  c.fillStyle="#fff3a0";for(let n=0;n<5;n++){const h=14+9*Math.sin(t*9*a+n*2);c.beginPath();c.moveTo(x-40+n*20,B-12);c.lineTo(x-32+n*20,B-20-h);c.lineTo(x-24+n*20,B-12);c.fill()}break;
+ case 7:R(x-5,B-60,10,54,"#555");R(x-34,B-8,68,8,"#555");c.strokeStyle="#6c757d";c.lineWidth=5;c.beginPath();c.arc(x,B-84,42,0,7);c.stroke();
+  c.save();c.translate(x,B-84);c.rotate(t*5*a);c.fillStyle="#4aa3df";for(let n=0;n<3;n++){c.rotate(2.094);c.beginPath();c.roundRect(-7,-38,14,38,7);c.fill()}c.restore();
+  O(x,B-84,6,"#333");c.font="20px sans-serif";c.fillStyle="#4aa3df";c.fillText("❄",x-62+Math.sin(t*2)*6,B-60);c.fillText("❄",x+60-Math.sin(t*2)*6,B-100+Math.sin(t*3)*5);break;
+ case 8:R(x-46,B-12,92,12,"#9b7b4a");for(let r=0;r<3;r++)for(let n=0;n<3;n++)RR(x-44+n*30,B-28-r*16,28,14,2,"#b5432e");
+  const p=1+.12*Math.sin(t*5*a);c.save();c.translate(x,B-100);c.scale(p,p);O(0,0,18,"#2f7d4f");c.strokeStyle="#fff";c.lineWidth=4;c.beginPath();c.moveTo(-8,0);c.lineTo(-2,7);c.lineTo(9,-7);c.stroke();c.restore()}
+ RR(x-66,B-170,132,26,5,"#23272b");c.fillStyle="#fff";c.font="700 13px Barlow,sans-serif";c.fillText(SH[k],x,B-152)}
+function worker(){const x=wk.x+(shake>0?Math.sin(t*60)*5:0),yy=FY-(wk.cel>0?Math.abs(Math.sin(t*10))*22:0),
+ bob=wk.mv?Math.abs(Math.sin(wk.ph))*4:Math.sin(t*3)*1.2,sw=wk.mv?Math.sin(wk.ph)*11:0;
+ c.lineCap="round";c.lineWidth=7;c.strokeStyle="#2c3e5e";
+ for(const s of[1,-1]){c.beginPath();c.moveTo(x+s*5,yy-24-bob);c.lineTo(x+s*5+sw*s,yy);c.stroke()}
+ c.strokeStyle="#f1c9a0";c.lineWidth=6;
+ for(const s of[1,-1]){c.beginPath();c.moveTo(x+s*12,yy-50-bob);wk.cel>0?c.lineTo(x+s*18,yy-80-bob):c.lineTo(x+s*14-sw*s*.6,yy-30-bob);c.stroke()}
+ RR(x-12,yy-56-bob,24,32,8,VEST);R(x-12,yy-42-bob,24,4,"rgba(255,255,255,.65)");
+ O(x,yy-66-bob,11,"#f1c9a0");c.fillStyle="#f5c518";c.beginPath();c.arc(x,yy-69-bob,12,Math.PI,0);c.fill();R(x-15,yy-70-bob,30,4,"#f5c518");
+ O(x-4+wk.dir*2,yy-65-bob,1.8,"#222");O(x+4+wk.dir*2,yy-65-bob,1.8,"#222");
+ c.strokeStyle="#7a3b2a";c.lineWidth=1.5;c.beginPath();c.arc(x+wk.dir*2,yy-62-bob,4,.2,2.9);c.stroke()}
+function brico(){const blob=i<4,w=blob?38:50,h=blob?30:26,bob=Math.abs(Math.sin(t*5))*(br.mv?7:2)+(wk.cel>0?Math.abs(Math.sin(t*10))*12:0),x=br.x,y=BASE-h-5-bob,f=Math.sin(t*14)*(br.mv?5:0);
+ RR(x-14+f,y+h,10,5,2,"#333");RR(x+4-f,y+h,10,5,2,"#333");
+ if(i===7){c.shadowColor="#ffb43c";c.shadowBlur=22}
+ RR(x-w/2,y,w,h,blob?14:4,COL[i]);c.shadowBlur=0;
+ if(!blob){c.fillStyle="rgba(0,0,0,.2)";c.fillRect(x-14,y+4,9,4);c.fillRect(x+5,y+4,9,4)}
+ const ey=y+h*.6;O(x-7,ey,5,"#fff");O(x+7,ey,5,"#fff");c.strokeStyle="#222";c.lineWidth=1.8;
+ if(br.dz>0){for(const s of[-7,7]){c.beginPath();c.moveTo(x+s-3,ey-3);c.lineTo(x+s+3,ey+3);c.moveTo(x+s+3,ey-3);c.lineTo(x+s-3,ey+3);c.stroke()}O(x,ey+9,2.6,"#222")}
+ else{O(x-6,ey+1,2.2,"#222");O(x+8,ey+1,2.2,"#222");c.beginPath();c.arc(x,ey+4,5,.2,2.9);c.stroke()}}
+function draw(){c.textAlign="center";
+ const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,"#8ec9ee");g.addColorStop(1,"#e9f3f7");c.fillStyle=g;c.fillRect(0,0,W,H);
+ O(780,60,34,"#ffe27a");
+ for(let n=0;n<4;n++){const x=((n*300-cam*.2+t*10)%1300+1300)%1300-200,y=70+n%2*40;O(x,y,22,"#fff");O(x+24,y+6,18,"#fff");O(x-24,y+8,16,"#fff")}
+ c.fillStyle="#b4c3cd";c.beginPath();c.moveTo(0,BASE);for(let x=0;x<=W;x+=30)c.lineTo(x,BASE-70-Math.sin((x+cam*.4)/90)*24-Math.sin((x+cam*.4)/37)*8);c.lineTo(W,BASE);c.fill();
+ for(let n=0;n<5;n++){const x=((n*260-cam*.5)%1300+1300)%1300-100;R(x,BASE-90,90,90,"#a3b2bc");R(x+60,BASE-140,14,50,"#a3b2bc")}
+ c.save();c.translate(-Math.round(cam),0);
+ R(cam-10,BASE,W+20,H-BASE,"#8f969c");R(cam-10,BASE,W+20,14,"#3b3f44");
+ for(let x=Math.floor(cam/30)*30-((t*50)%30);x<cam+W+30;x+=30)R(x,BASE+4,14,4,"#f0b429");
+ R(cam-10,BASE+14,W+20,5,"#f0b429");for(let x=Math.floor(cam/24)*24;x<cam+W+24;x+=24)R(x,BASE+14,10,5,"#222");
+ for(let k=0;k<9;k++)station(k,pos[k]);
+ brico();worker();
+ if(NEAR>=0&&G==="play"){c.font="22px sans-serif";c.fillStyle="#f5c518";c.fillText("▼",pos[NEAR],BASE-176+Math.sin(t*6)*5)}
+ for(const p of P){c.globalAlpha=Math.max(0,p.l/p.m)*(p.k===2?.5:1);if(p.k===1){c.save();c.translate(p.x,p.y);c.rotate(p.l*8);R(-p.r,-p.r/2,p.r*2,p.r,p.c);c.restore()}else O(p.x,p.y,p.r,"#9aa0a6")}
+ c.globalAlpha=1;c.restore()}
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;t+=dt;update(dt);draw();requestAnimationFrame(loop)}
+[["bL","l"],["bR","r"]].forEach(([id,k])=>{const e=$("#"+id);e.onpointerdown=ev=>{ev.preventDefault();H_[k]=1};["pointerup","pointerleave","pointercancel"].forEach(n=>e["on"+n]=()=>H_[k]=0);e.oncontextmenu=ev=>ev.preventDefault()});
+$("#bA").onclick=act;
+const KM={ArrowLeft:"l",a:"l",q:"l",ArrowRight:"r",d:"r"};
+onkeydown=e=>{const k=KM[e.key];if(k){H_[k]=1;if(G==="play")e.preventDefault()}else if((e.key===" "||e.key==="Enter")&&G==="play"){e.preventDefault();act()}};
+onkeyup=e=>{const k=KM[e.key];if(k)H_[k]=0};
+let DB=null,UID=null,WR=true,DBR=false,rows=[];
+const VC=["#e8892b","#3d8bd9","#4fae6a"],HC=["#f5c518","#cfd6dc","#c97a3a"],TT=["Roi de la Brique","Prince du Mortier","Bâtisseur Bronzé"];
+function E(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function avatar(k){const d=E("div","av a"+(k+1));
+ d.innerHTML='<svg viewBox="0 0 60 70" width="60" height="70"><path d="'+(k?"M14 50l-4 14M46 50l4 14":"M14 50l-10-14M46 50l10-14")+'" stroke="#f1c9a0" stroke-width="6" stroke-linecap="round"/><path d="M12 70v-22q0-10 18-10t18 10v22z" fill="'+VC[k]+'"/><circle cx="30" cy="26" r="13" fill="#f1c9a0"/><path d="M16 24a14 14 0 0 1 28 0z" fill="'+HC[k]+'"/><rect x="13" y="22" width="34" height="4" rx="2" fill="'+HC[k]+'"/><circle cx="25" cy="30" r="2" fill="#222"/><circle cx="35" cy="30" r="2" fill="#222"/><path d="M25 36q5 5 10 0" stroke="#7a3b2a" stroke-width="2" fill="none"/></svg>';return d}
+function lbRender(){
+ const s=rows.map(r=>({id:r.id,first:String(r.first||"").slice(0,24),last:String(r.last||"").slice(0,24),score:+r.score||0,ts:+r.ts||0})).sort((a,b)=>b.score-a.score||a.ts-b.ts);
+ $("#lbn").textContent=s.length?s.length+(s.length>1?" participants classés":" participant classé"):"Aucun score pour l’instant : sois le premier !";
+ const pod=$("#pod");pod.textContent="";
+ for(const k of[1,0,2]){const r=s[k],pl=E("div","pl");
+  if(r){if(!k)pl.append(E("div","crown","👑"));pl.append(avatar(k),E("div","tt",TT[k]),E("div","nm",r.first+" "+r.last),E("div","sc",r.score+" pts"))}
+  else pl.append(E("div","nm","En attente…"));
+  pl.append(E("div","blk b"+(k+1),String(k+1)));pod.append(pl)}
+ if(s.length)for(let n=0;n<24;n++){const f=E("i","cf");f.style.cssText="left:"+Math.random()*100+"%;background:"+["#e8892b","#f5c518","#4fae6a","#3d8bd9","#c4533d"][n%5]+";animation-delay:"+Math.random()*3+"s;animation-duration:"+(2+Math.random()*2)+"s";pod.append(f)}
+ const l=$("#lst");l.textContent="";s.slice(3).forEach((r,n)=>{const li=E("li",r.id===UID?"me":"",(n+4)+". "+r.first+" "+r.last+" — "+r.score+" pts");l.append(li)})}
+/* ===== Classement =====
+   - FIREBASE_URL vide  : scores gardés dans le navigateur (un seul appareil).
+   - FIREBASE_URL rempli : classement partagé en ligne entre tous les participants
+     (Firebase Realtime Database, voir README.md). */
+const FIREBASE_URL=""; // ex : "https://mon-jeu-default-rtdb.europe-west1.firebasedatabase.app"
+if(FIREBASE_URL){
+ const base=FIREBASE_URL.replace(/\/$/,"")+"/scores",subs=[];
+ const pull=async()=>{try{const r=await fetch(base+".json");const o=(await r.json())||{};
+  const snap={docs:Object.keys(o).map(id=>({id,data:()=>o[id]}))};subs.forEach(f=>f(snap))}
+  catch(e){$("#lbn").textContent="Classement injoignable pour le moment…"}};
+ DB={doc:p=>{const id=p.split("/")[1];return{
+  set:async d=>{const r=await fetch(base+"/"+id+".json",{method:"PUT",body:JSON.stringify(d)});if(!r.ok)throw new Error("save");pull()},
+  delete:async()=>{await fetch(base+"/"+id+".json",{method:"DELETE"});pull()}}},
+  collection:()=>({onSnapshot:f=>{subs.push(f);pull()}})};
+ setInterval(pull,5000);
+}else{
+ const KEY="briqueterie-scores",load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}};
+ const snapOf=()=>{const o=load();return{docs:Object.keys(o).map(id=>({id,data:()=>o[id]}))}};
+ const subs=[],emit=()=>subs.forEach(f=>f(snapOf()));
+ const put=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}emit()};
+ DB={doc:p=>{const id=p.split("/")[1];return{set:async d=>{const o=load();o[id]=d;put(o)},delete:async()=>{const o=load();delete o[id];put(o)}}},
+  collection:()=>({onSnapshot:f=>{subs.push(f);f(snapOf())}})};
+ addEventListener("storage",emit);
+}
+UID="anonyme";
+$("#rst").hidden=FIREBASE_URL?location.hash!=="#admin":false; // en ligne : ajoute #admin à l'adresse pour voir le bouton
+DB.collection("scores").onSnapshot(s=>{rows=s.docs.map(d=>({id:d.id,...d.data()}));lbRender()});
+DBR=true;note();
+$("#rst").onclick=async function(){if(!this.dataset.s){this.dataset.s=1;this.textContent="Confirmer : tout effacer ?";setTimeout(()=>{delete this.dataset.s;this.textContent="Réinitialiser le classement"},4000);return}
+ for(const r of rows){try{await DB.doc("scores/"+r.id).delete()}catch(e){}}delete this.dataset.s;this.textContent="Réinitialiser le classement"};
+intro();requestAnimationFrame(loop);
